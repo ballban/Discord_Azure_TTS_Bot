@@ -1,10 +1,21 @@
 *.ogg
 *.exe
 *.spec
+*.pyc
+__pycache__/
+.pytest_cache/
 
-/.idea
+/.idea/
+/.venv/
+/venv/
+
+.env
+.env.*
+!.env.example
 
 /AudioFile/
+/audio/
+/data/
 /build/
 /Data/user_data_backup.json
 /Data/ISO639-1_mapping_list_backup.json

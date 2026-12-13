@@ -1,31 +1,91 @@
-name: Discord_Azure_TTS_Bot
+name: Build and Push Docker Image
 
 on:
   push:
-    branches: [ "master" ]
+    branches: ["master", "main"]
+    tags: ["v*"]
   pull_request:
-    branches: [ "master" ]
+    branches: ["master", "main"]
+  workflow_dispatch:
+    inputs:
+      install_azure_tts:
+        description: "Install optional Azure Speech SDK in the Docker image"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+env:
+  REGISTRY: ghcr.io
 
 permissions:
   contents: read
+  packages: write
 
 jobs:
-  build:
-    environment: production
-    runs-on: self-hosted
+  test:
+    runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v3
-      with:
-        clean: false
-        
-    - name: Install dependencies
-      run: |
-        . (Join-Path $env:USERPROFILE "PycharmProjects/Discord_Azure_TTS_Bot/venv39/Scripts/activate.ps1")
-        python -m pip install --upgrade pip
-        pip install flake8
-        pip install -r requirements.txt
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-    - name: Run application
-      run: |
-        nssm set Discord_Azure_TTS_Bot AppEnvironmentExtra AZURE_TTS_TOKEN=${{secrets.AZURE_TTS_TOKEN}} BOT_TOKEN=${{secrets.BOT_TOKEN}} OPENAI_API_KEY=${{secrets.OPENAI_API_KEY}}
-        nssm restart Discord_Azure_TTS_Bot
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Smoke check config
+        run: python main.py --check-config
+
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,prefix=sha-
+            type=ref,event=tag
+            type=semver,pattern={{version}}
+
+      - name: Build and push linux/amd64 image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          build-args: |
+            INSTALL_AZURE_TTS=${{ inputs.install_azure_tts || 'false' }}

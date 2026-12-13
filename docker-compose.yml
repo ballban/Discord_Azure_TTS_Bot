@@ -1,0 +1,19 @@
+services:
+  discord-bot:
+    image: ghcr.io/ballbanorganization/discord_azure_tts_bot:latest
+    container_name: discord-tts-bot
+    platform: linux/amd64
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      TZ: Asia/Shanghai
+      DATA_DIR: /data
+      AUDIO_DIR: /audio
+      SEED_DATA_DIR: /app/Data
+    volumes:
+      # On QNAP Container Station, you can replace relative paths with absolute NAS paths, e.g.:
+      # - /share/Container/discord-tts-bot/data:/data
+      # - /share/Container/discord-tts-bot/audio:/audio
+      - ./data:/data
+      - ./audio:/audio

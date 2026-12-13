@@ -1,0 +1,2 @@
+# Optional Azure Speech SDK (only needed when enabling legacy Azure TTS)
+azure-cognitiveservices-speech>=1.33.0
